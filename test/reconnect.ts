@@ -161,6 +161,54 @@ describe('reconnect', function() {
             }
         });
     });
+    it('reconnects after disconnect in the middle of a frame', function(done: Function) {
+        var container: rhea.Container = rhea.create_container();
+        var count: number = 0;
+        var disconnects: number = 0;
+        var c: rhea.Connection = container.connect(add(listener.address(), 'initial_reconnect_delay', 10));
+        c.on('disconnected', function (context) {
+            disconnects++;
+        });
+        c.on('connection_open', function (context) {
+            count++;
+            assert.equal(context.connection.remote.open.hostname, 'test' + count);
+            if (count === 1) {
+                // first 16 bytes of a 1000 byte frame
+                var partial = Buffer.alloc(16);
+                partial.writeUInt32BE(1000, 0);
+                partial.writeUInt8(2, 4);
+                socket.end(partial);
+            } else {
+                assert.equal(disconnects, 1);
+                context.connection.close();
+                done();
+            }
+        });
+    });
+    it('reconnects after disconnect in the middle of a frame size', function(done: Function) {
+        var container: rhea.Container = rhea.create_container();
+        var count: number = 0;
+        var disconnects: number = 0;
+        var c: rhea.Connection = container.connect(add(listener.address(), 'initial_reconnect_delay', 10));
+        c.on('protocol_error', function (context) {
+            assert.fail('protocol_error shouldnt have been raised');
+        });
+        c.on('disconnected', function (context) {
+            disconnects++;
+        });
+        c.on('connection_open', function (context) {
+            count++;
+            assert.equal(context.connection.remote.open.hostname, 'test' + count);
+            if (count === 1) {
+                // first 2 bytes of a frame size
+                socket.end(Buffer.from([0, 0]));
+            } else {
+                assert.equal(disconnects, 1);
+                context.connection.close();
+                done();
+            }
+        });
+    });
     it('does not re-establish removed session', function(done: Function) {
         var container: rhea.Container = rhea.create_container();
         var sender_opens: number = 0;
