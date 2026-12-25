@@ -59,6 +59,24 @@ describe('message content', function() {
         assert.equal(message.body, '{"id":null,"model":"product-metafield","data":{"key":"meta_description_fr","value":"Bestel de Testing nu voor €0.00 bij Smartphonehoesjes Zakelijk. ✓ Altijd gratis verzonden ✓ 30 dagen bedenktijd","productId":104185737},"shopUId":"shz","op":"create"}');
     }));
 
+    it('sends and receives a described value as body', transfer_test({body:amqp_types.wrap_described('red', 'example:color:string')}, function(message: rhea.Message) {
+        assert.equal(message.body.value, 'red');
+        assert.equal(message.body.descriptor.value, 'example:color:string');
+    }));
+    it('encodes a described value body after the section descriptor, without changing it', function() {
+        var body = amqp_types.wrap_described('red', 'example:color:string');
+        var first = amqp_message.encode({body: body});
+        assert.ok(first.toString('hex').endsWith('00537700a3146578616d706c653a636f6c6f723a737472696e67a103726564'));
+        assert.equal(body.descriptor.value, 'example:color:string');
+        assert.deepEqual(amqp_message.encode({body: body}), first);
+        assert.deepEqual(amqp_message.encode({body: amqp_message.decode(first).body}), first);
+    });
+    it('encodes the same typed body twice', function() {
+        var body = amqp_types.wrap_string('red');
+        var first = amqp_message.encode({body: body});
+        assert.deepEqual(amqp_message.encode({body: body}), first);
+        assert.equal(amqp_message.decode(first).body, 'red');
+    });
     it('sends and receives body as data section', transfer_test({body:amqp_message.data_section(new Buffer('hello world!'))}, function(message: rhea.Message) {
         assert.equal(message.body.typecode, 0x75);
         assert.equal(message.body.content.toString(), 'hello world!');

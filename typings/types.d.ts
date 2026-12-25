@@ -72,6 +72,8 @@ export declare class Typed {
   value: any;
   array_constructor?: ArrayConstructor;
   descriptor?: any;
+  /** Any further descriptors of the value, after `descriptor`. */
+  inner_descriptors?: any[];
   constructor(type: TypeDesc, value: any, code?: number, descriptor?: any);
   toString(): string | null;
   toLocaleString(): string | null;
@@ -127,7 +129,7 @@ export declare class Writer {
   write_fixed_width(type: TypeDesc, value: any): void;
   write_variable_width(type: TypeDesc, value: any): void;
   write_bytes(source: Buffer): void;
-  write_constructor(typecode: number, descriptor?: Typed): void;
+  write_constructor(typecode: number, descriptor?: Typed, inner_descriptors?: Typed[]): void;
   write(o: Typed): void;
   write_value(type: TypeDesc, value: any, constructor?: ArrayConstructor): void;
   backfill_size(width: number, saved: number): void;
