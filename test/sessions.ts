@@ -181,3 +181,26 @@ describe('session error handling', function () {
         s.begin();
     });
 });
+
+describe('disposition batching', function () {
+    it('preserves distinct outcomes and batches consecutive accepts after a split', function () {
+        const Session = require('../lib/session');
+        const message = require('../lib/message');
+        const session = new Session({}, 0);
+        const link = { session, is_receiver: () => true };
+        const ranges: [number, number, string][] = [];
+        session.output = function (frame: any) {
+            ranges.push([frame.first, frame.last, message.unwrap_outcome(frame.state).constructor.composite_type]);
+        };
+
+        session.incoming.updated = [
+            message.accepted(),
+            message.modified({delivery_failed: true}),
+            message.accepted(),
+            message.accepted()
+        ].map((outcome, id) => ({id, link, settled: true, state: outcome.described()}));
+        session.incoming.process(session);
+
+        assert.deepStrictEqual(ranges, [[0, 0, 'accepted'], [1, 1, 'modified'], [2, 3, 'accepted']]);
+    });
+});
