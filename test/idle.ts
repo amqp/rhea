@@ -15,7 +15,7 @@
  */
 
 import * as assert from "assert";
-import { AddressInfo, Server } from "net";
+import { AddressInfo, Server, Socket } from "net";
 import * as rhea from "../";
 
 describe('idle', function () {
@@ -172,5 +172,22 @@ describe('idle', function () {
                 assert.strictEqual(++state, 6);
             });
         });
+    });
+});
+
+describe('idle socket abort', function () {
+    it('handles a queued socket error without disconnecting twice', async function () {
+        const connection = rhea.create_container().create_connection() as any;
+        const socket = new Socket();
+        let disconnects = 0;
+        connection.init(socket);
+        connection._disconnected = function () { disconnects++; };
+
+        // Node emits the error asynchronously, before close.
+        socket.destroy(new Error('pending write failed'));
+        connection.abort_socket(socket);
+        await new Promise<void>((resolve) => socket.once('close', () => resolve()));
+        assert.strictEqual(disconnects, 1);
+        assert.strictEqual(socket.listenerCount('error'), 0);
     });
 });
